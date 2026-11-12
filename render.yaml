@@ -1,0 +1,28 @@
+# Render Blueprint: one free web service running API + Celery worker/beat + Redis.
+services:
+  - type: web
+    name: rizq-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false          # paste your Supabase connection string (Transaction pooler, port 6543)
+      - key: BACKEND_CORS_ORIGINS
+        sync: false          # your Netlify URL, e.g. https://rizq.netlify.app
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_CLAIMS_EMAIL
+        sync: false
+      - key: REDIS_URL
+        value: redis://127.0.0.1:6379/0
+      - key: WEB_CONCURRENCY
+        value: "1"
