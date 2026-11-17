@@ -1,8 +1,7 @@
 name: Build and publish image
 
+# Optional: only needed if you deploy the Docker image (Azure Container Apps, Render, etc.).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

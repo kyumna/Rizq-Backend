@@ -1,4 +1,3 @@
-from azure.communication.email import EmailClient
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -36,6 +35,8 @@ async def send_email_with_acs(
     html_content: str = "",
 ) -> None:
     assert settings.emails_enabled, "no provided configuration for email variables"
+
+    from azure.communication.email import EmailClient  # heavy, only needed when sending mail
 
     client = EmailClient.from_connection_string(settings.ACS_CONNECTION_STRING)
 

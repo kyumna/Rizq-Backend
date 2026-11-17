@@ -104,7 +104,8 @@ async def generate_monthly_reports(db: AsyncSession, now: datetime | None = None
 
 
 async def daily_expense_reminders(db: AsyncSession, now_utc: datetime | None = None) -> dict:
-    """Every minute: nudge users at their local reminder time if they haven't logged today."""
+    """Nudge users once a day, from their local reminder time, if they haven't logged today.
+    Safe to run every minute (Celery) or every few minutes (GitHub Actions)."""
     now_utc = now_utc or datetime.now(timezone.utc)
     users = (
         await db.execute(
@@ -121,7 +122,12 @@ async def daily_expense_reminders(db: AsyncSession, now_utc: datetime | None = N
             local = now_utc.astimezone(ZoneInfo(user.timezone))
         except Exception:
             continue
-        if local.strftime("%H:%M") != user.reminder_time:
+        try:
+            rh, rm = (int(x) for x in user.reminder_time.split(":"))
+        except Exception:
+            continue
+        late = (local.hour * 60 + local.minute - (rh * 60 + rm)) % 1440
+        if late >= settings.REMINDER_WINDOW_MINUTES:
             continue
         day = local.date()
         if await savings_svc.logged_expense_on(db, user.id, day):

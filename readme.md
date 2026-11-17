@@ -2,7 +2,7 @@
 
 FastAPI service behind the Rizq app: accounts, income and expenses, monthly savings, zakat (nisab, hawl, 2.5%), PDF reports and web push notifications.
 
-Async FastAPI + SQLModel/SQLAlchemy 2 (asyncpg) on Postgres, Celery for scheduled jobs, Redis for cache and broker, reportlab for PDFs, pywebpush for notifications.
+Async FastAPI + SQLModel/SQLAlchemy 2 (asyncpg) on Postgres, Celery + Redis for scheduled jobs in Docker (or GitHub Actions + a Postgres table when hosted on Vercel), reportlab for PDFs, pywebpush for notifications.
 
 ## What it does
 
@@ -23,7 +23,7 @@ Async FastAPI + SQLModel/SQLAlchemy 2 (asyncpg) on Postgres, Celery for schedule
 | Summaries | `GET /summaries`, `GET /summaries/{year}/{month}`, `POST /summaries/generate`, `GET /reports/{year}/{month}/pdf` |
 | Zakat | `GET /zakat/status`, `/zakat/due`, `/zakat/records`; `POST /zakat/evaluate`, `/zakat/records/{id}/pay` |
 | Notifications | `GET /notifications/vapid-key`; `POST/DELETE /notifications/subscribe`; `POST /notifications/test` |
-| Dashboard | `GET /dashboard` (everything the home screen needs in one call, cached in Redis) |
+| Dashboard | `GET /dashboard` (everything the home screen needs in one call, cached in Redis when it is configured) |
 | Health | `GET /health`, `GET /health/deep` (at the root, not under `/api/v1`) |
 
 Interactive docs at `/docs` when `ENVIRONMENT` is not `production`.
@@ -37,7 +37,7 @@ docker compose up -d                 # starts Postgres and Redis (docker-compose
 
 python -m venv .venv
 .venv\Scripts\activate               # macOS/Linux: source .venv/bin/activate
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt   # includes the Docker/Celery extras
 
 copy .env.example .env               # macOS/Linux: cp .env.example .env
 alembic upgrade head                 # creates the tables
@@ -59,7 +59,7 @@ docker compose up -d
 pytest                               # creates the rizq_test database on first run
 ```
 
-The suite (34 tests) uses a real Postgres database called `rizq_test` and Redis database 15, and covers auth, CRUD and ownership, savings maths, zakat rules, PDF output, push (mocked), reminders and the scheduled jobs.
+The suite (40 tests) uses a real Postgres database called `rizq_test` and Redis database 15 (set `TEST_REDIS_URL=` to empty to run it in serverless mode with no Redis), and covers auth, CRUD and ownership, savings maths, zakat rules, PDF output, push (mocked), reminders and the scheduled jobs.
 
 ## Configuration
 
@@ -70,11 +70,13 @@ Copy `.env.example` to `.env`. The important ones:
 | `DATABASE_URL` | full Postgres URL (Supabase or Neon style). If empty, the `POSTGRES_*` variables are used |
 | `SECRET_KEY` | signs login tokens. **Required** when `ENVIRONMENT` is not `local` |
 | `BACKEND_CORS_ORIGINS` | comma-separated list of website origins allowed to call the API |
-| `REDIS_URL` | Redis for cache and Celery (the Docker image runs its own) |
+| `REDIS_URL` | Redis for cache and Celery (the Docker image sets its own). **Leave empty on Vercel**: shared state then lives in the `kv_store` table |
+| `CRON_SECRET` | Enables `POST /api/v1/internal/jobs/{name}` for the GitHub Actions scheduler (Vercel). Leave empty in Docker |
+| `SERVERLESS` | Set automatically on Vercel (no connection pool in the app) |
 | `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_CLAIMS_EMAIL` | web push |
 | `DEMO_ENABLED`, `DEMO_TTL_HOURS` | the one-click demo account |
 
-## Scheduled jobs (Celery beat, UTC)
+## Scheduled jobs (Celery beat in Docker, or GitHub Actions on Vercel; all times UTC)
 
 | Job | When | What |
 |---|---|---|
@@ -86,7 +88,12 @@ Copy `.env.example` to `.env`. The important ones:
 
 ## Deploying
 
-The `Dockerfile` runs the API, the worker/scheduler and Redis in one container so it fits a single free Render service. Step-by-step instructions (Supabase, Render, Netlify, keep-alive) are in `DEPLOY.md` in the frontend repo, and `render.yaml` is a ready-made Blueprint.
+Two ways to host it, same code:
+
+- **Vercel (free, no card):** `api/index.py` + `vercel.json`, using the lean `requirements.txt`. No Redis or worker: a Postgres table replaces Redis and `.github/workflows/jobs.yml` calls the job endpoints on a timer. Run `alembic upgrade head` yourself after schema changes.
+- **Docker (Render, Azure):** the `Dockerfile` runs the API, the Celery worker/scheduler and Redis in one container (`requirements-docker.txt`), and `render.yaml` is a ready-made Blueprint.
+
+Step-by-step instructions (Supabase, Vercel, GitHub Actions, Netlify) are in `DEPLOY.md` in the frontend repo.
 
 ## Layout
 

@@ -1,0 +1,9 @@
+# Everything the Docker image needs: the lean set plus the Celery worker, Redis client and gunicorn.
+-r requirements.txt
+gunicorn==23.0.0
+httptools==0.6.4
+# celery 5.5.3 needs redis<6; kombu 5.5.4 matches it. Keep these three together.
+celery[redis]==5.5.3
+redis==5.2.1
+kombu==5.5.4
+azure-communication-email==1.0.0

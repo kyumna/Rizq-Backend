@@ -107,7 +107,19 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
 
     # --- Redis (Celery broker + result backend + cache) ---
-    REDIS_URL: str = "redis://localhost:6379/0"
+    # Leave EMPTY for serverless hosting (Vercel): the small amount of shared state the API
+    # needs (token revocation, login throttling, price cache) then lives in a Postgres table.
+    REDIS_URL: str = ""
+
+    # --- Serverless mode (Vercel) ---
+    # True = no connection pooling in the app (the Supabase pooler does the pooling).
+    SERVERLESS: bool = bool(os.environ.get("VERCEL"))  # Vercel sets VERCEL=1
+    # Shared secret that lets a scheduler (GitHub Actions) call POST /api/v1/internal/jobs/{name}.
+    # Empty disables those endpoints.
+    CRON_SECRET: str = ""
+    # A reminder is sent in the first scheduler run within this many minutes after the user's
+    # reminder_time (GitHub Actions cannot hit an exact minute). It is sent at most once a day.
+    REMINDER_WINDOW_MINUTES: int = 90
 
     # --- Web Push / VAPID ---
     # Generate keys once with: python -c "from py_vapid import Vapid; v=Vapid(); v.generate_keys()"

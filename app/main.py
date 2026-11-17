@@ -110,7 +110,7 @@ async def root():
 @app.get("/health", tags=["root"])
 @app.head("/health", include_in_schema=False)
 async def health():
-    """Liveness probe for uptime pingers (keeps the free Render instance awake)."""
+    """Liveness probe for uptime pingers."""
     return {"success": True, "message": "ok", "data": None}
 
 
@@ -118,7 +118,7 @@ async def health():
 async def health_deep():
     """Checks Postgres (and Redis) are reachable."""
     from app.core.db import engine
-    from app.core.redis import get_redis
+    from app.core.redis import get_redis, use_redis
 
     checks = {}
     try:
@@ -129,9 +129,9 @@ async def health_deep():
         checks["database"] = f"error: {type(exc).__name__}"
     try:
         await get_redis().ping()
-        checks["redis"] = "ok"
+        checks["redis" if use_redis() else "kv_store"] = "ok"
     except Exception as exc:
-        checks["redis"] = f"error: {type(exc).__name__}"
+        checks["redis" if use_redis() else "kv_store"] = f"error: {type(exc).__name__}"
     healthy = checks["database"] == "ok"
     return JSONResponse(
         status_code=200 if healthy else 503,

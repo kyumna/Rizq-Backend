@@ -10,15 +10,24 @@ from app.core.config import settings
 # echo=True logs all SQL in local dev so you can see exactly what queries run.
 # pool_pre_ping checks the connection is alive before using it from the pool
 # (important on hosted Postgres (Supabase, Neon), which can drop idle connections).
-engine = create_async_engine(
-    str(settings.SQLALCHEMY_DATABASE_URI),
-    echo=False,
-    pool_size=settings.DB_POOL_SIZE,
-    max_overflow=settings.DB_MAX_OVERFLOW,
-    pool_pre_ping=True,
-    pool_recycle=300,
-    connect_args=settings.db_connect_args,
-)
+if settings.SERVERLESS:
+    # Each invocation may run in a fresh process or event loop, so keep no connections open.
+    engine = create_async_engine(
+        str(settings.SQLALCHEMY_DATABASE_URI),
+        echo=False,
+        poolclass=NullPool,
+        connect_args=settings.db_connect_args,
+    )
+else:
+    engine = create_async_engine(
+        str(settings.SQLALCHEMY_DATABASE_URI),
+        echo=False,
+        pool_size=settings.DB_POOL_SIZE,
+        max_overflow=settings.DB_MAX_OVERFLOW,
+        pool_pre_ping=True,
+        pool_recycle=300,
+        connect_args=settings.db_connect_args,
+    )
 
 # --- Session factory ---
 # expire_on_commit=False lets us read model attributes after await session.commit()

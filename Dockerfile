@@ -3,7 +3,8 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    REDIS_URL=redis://localhost:6379/0
 
 WORKDIR /app
 
@@ -12,8 +13,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends supervisor redis-server \
  && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+COPY requirements.txt requirements-docker.txt ./
+RUN pip install -r requirements-docker.txt
 
 COPY alembic.ini gunicorn.conf.py supervisord.conf ./
 COPY scripts ./scripts

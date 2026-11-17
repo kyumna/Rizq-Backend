@@ -1,0 +1,44 @@
+name: Scheduled jobs
+
+# Calls the API's protected job endpoints on a timer (replaces the Celery beat scheduler).
+# Needs two repository secrets: API_URL (https://your-api.vercel.app, no trailing slash)
+# and CRON_SECRET (same value as the CRON_SECRET environment variable on Vercel).
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # reminders
+    - cron: "5 5 * * *"      # rates
+    - cron: "30 2 * * *"     # zakat-due
+    - cron: "0 1 2 * *"      # monthly-reports
+    - cron: "17 * * * *"     # purge
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job to run now
+        required: true
+        type: choice
+        options: [rates, zakat-due, monthly-reports, reminders, purge]
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the API
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_JOB: ${{ inputs.job }}
+        run: |
+          if [ -n "$INPUT_JOB" ]; then JOB="$INPUT_JOB"; else
+            case "$SCHEDULE" in
+              "*/10 * * * *") JOB=reminders ;;
+              "5 5 * * *") JOB=rates ;;
+              "30 2 * * *") JOB=zakat-due ;;
+              "0 1 2 * *") JOB=monthly-reports ;;
+              "17 * * * *") JOB=purge ;;
+              *) echo "unknown schedule: $SCHEDULE"; exit 1 ;;
+            esac
+          fi
+          echo "Running job: $JOB"
+          curl -sS --fail-with-body --retry 3 --retry-delay 10 --max-time 90 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" "$API_URL/api/v1/internal/jobs/$JOB"

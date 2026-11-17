@@ -141,6 +141,8 @@ async def test_health_and_envelope_404(client):
     r = await client.get("/health")
     assert r.status_code == 200 and r.json()["success"] is True
     r = await client.get("/health/deep")
-    assert r.status_code == 200 and r.json()["data"] == {"database": "ok", "redis": "ok"}
+    from app.core.redis import use_redis
+
+    assert r.status_code == 200 and r.json()["data"] == {"database": "ok", ("redis" if use_redis() else "kv_store"): "ok"}
     r = await client.get("/nope")
     assert r.status_code == 404 and r.json()["success"] is False
