@@ -1,4 +1,5 @@
 import secrets
+import uuid
 import warnings
 from typing import Annotated, Any, Dict, Literal
 import logging
@@ -50,9 +51,14 @@ def _normalize_database_url(raw: str) -> tuple[str, dict]:
     hosted = host.endswith(("neon.tech", "supabase.com", "supabase.co"))
     if (mode and str(mode).lower() not in ("disable", "false", "0")) or hosted:
         args["ssl"] = "require"
-    # PgBouncer transaction mode (Neon "-pooler", Supabase port 6543) has no prepared statements.
-    if "-pooler" in host or url.port == 6543:
+    # PgBouncer / Supavisor transaction mode has no prepared statements. Any Supabase or Neon
+    # host may be behind a pooler (whatever the port), so disable them everywhere; the cost
+    # on a direct connection is negligible.
+    if hosted or "-pooler" in host or "pooler" in host or url.port == 6543:
         args["statement_cache_size"] = 0
+        args["prepared_statement_name_func"] = lambda: f"__asyncpg_{uuid.uuid4()}__"
+        query["prepared_statement_cache_size"] = "0"
+        url = url.set(query=query)
     return url.render_as_string(hide_password=False), args
 
 
